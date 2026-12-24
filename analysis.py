@@ -9,6 +9,8 @@ from sklearn.metrics import mean_absolute_error
 DATA_URL = ("https://raw.githubusercontent.com/christophM/interpretable-ml-book/"
             "master/data/bike.csv")
 TEST_DAYS = 120
+WEATHER = {"GOOD": "Clear or partly cloudy", "MISTY": "Mist or cloud", "BAD": "Rain or snow"}
+WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
 
 def load(source=DATA_URL) -> pd.DataFrame:
@@ -18,7 +20,7 @@ def load(source=DATA_URL) -> pd.DataFrame:
 
 def features(df: pd.DataFrame) -> pd.DataFrame:
     X = df[["temp", "hum", "windspeed"]].copy()
-    X["weekday"] = df["dteday"].dt.dayofweek
+    X["weekday"] = df["dteday"].dt.day_of_week
     X["month"] = df["dteday"].dt.month
     X["workday"] = (df["workday"] == "Y").astype(int)
     X["weather"] = df["weather"].astype("category").cat.codes
@@ -28,6 +30,19 @@ def features(df: pd.DataFrame) -> pd.DataFrame:
     X["lag_7"] = df["cnt"].shift(7)
     X["mean_14"] = df["cnt"].shift(2).rolling(14).mean()
     return X
+
+
+def effects(df: pd.DataFrame) -> dict:
+    """Average rentals per day by temperature, weather and weekday."""
+    groups = {
+        "Temperature": pd.cut(df["temp"], [-100, 5, 10, 15, 20, 25, 100], labels=[
+            "5 °C or less", "5 to 10 °C", "10 to 15 °C", "15 to 20 °C", "20 to 25 °C", "Above 25 °C"]),
+        "Weather": pd.Categorical(df["weather"].map(WEATHER), WEATHER.values()),
+        "Day of the week": pd.Categorical(df["dteday"].dt.day_name(), WEEKDAYS),
+    }
+    return {name: [{"label": label, "mean": round(float(r["mean"])), "n": int(r["size"])}
+                   for label, r in df.groupby(by, observed=True)["cnt"].agg(["mean", "size"]).iterrows()]
+            for name, by in groups.items()}
 
 
 def run(df: pd.DataFrame) -> dict:
@@ -51,9 +66,11 @@ def run(df: pd.DataFrame) -> dict:
               for n, p in predictions.items()]
     return {
         "days": len(df),
-        "average": round(float(df["cnt"].mean())),
+        "effects": effects(df),
         "models": models,
         "dates": [d.strftime("%Y-%m-%d") for d in dates.iloc[-TEST_DAYS:]],
+        "weather": df["weather"].iloc[-TEST_DAYS:].map(WEATHER).tolist(),
+        "temp": [round(float(v)) for v in df["temp"].iloc[-TEST_DAYS:]],
         "actual": [int(v) for v in y_test],
         "predictions": {n: [round(float(v)) for v in p] for n, p in predictions.items()},
     }

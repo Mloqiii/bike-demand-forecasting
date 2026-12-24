@@ -3,48 +3,114 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Forecast daily bike rentals and decide how much spare capacity to keep.">
 <title>Bike Demand Forecast</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
-body{margin:0;font:15px/1.5 system-ui,sans-serif;background:#f4f6fb;color:#172033}
-main{max-width:980px;margin:auto;padding:24px}
-h1{margin:0}h2{font-size:17px;margin:0 0 12px}p{color:#5b6478}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:16px 0}
-.card{background:#fff;border-radius:12px;padding:18px;box-shadow:0 1px 4px #0001;margin-bottom:14px}
-.card b{font-size:26px;display:block}
-table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:6px;border-bottom:1px solid #eee}
-select{font:inherit}svg{width:100%;height:auto;touch-action:none}
+/* Overpass is based on American road-sign lettering; the bikes were rented in Washington, D.C. */
+:root{color-scheme:light;--font:Overpass;--head:Overpass;--page:#e9ebec;--surface:#fff;--ink:#1a1d1f;--ink2:#565c60;--grid:#e3e6e7;--axis:#aeb4b8;--mute:#b3bbc0;--accent:#00704a;--on:#fff;--short:#c44a00;--focus:#1f6fd6}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--page:#141617;--surface:#202325;--ink:#eff1f1;--ink2:#adb4b7;--grid:#353a3d;--axis:#5c6367;--mute:#5a6367;--accent:#35c08c;--on:#08251a;--short:#ff8b47;--focus:#7db4ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:17px/1.5 var(--font),system-ui,sans-serif}
+.wrap{max-width:1100px;margin:auto;padding:0 20px}
+h1,h2,h3,p,dl,dd{margin:0}h1,h2,h3{font-family:var(--head),system-ui,sans-serif;line-height:1.12;letter-spacing:-.015em;text-wrap:balance}
+h1{font-size:clamp(2.2rem,5.4vw,3.7rem)}h2{font-size:1.75rem}h3{font-size:1.15rem}
+section{padding-top:52px}section>p{color:var(--ink2);max-width:68ch;margin-top:8px}
+.panel{background:var(--surface);border-radius:10px;padding:24px;margin-top:18px;min-width:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:36px}.two>*{min-width:0}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+input[type=range]{width:100%;height:34px;margin:0;accent-color:var(--accent);cursor:pointer}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:16px 24px;margin-top:14px}.facts dt{color:var(--ink2);line-height:1.3}.facts dd{font:700 1.9rem/1.15 var(--head),sans-serif;font-variant-numeric:tabular-nums}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}.tabs button{border:1px solid var(--axis);background:none;border-radius:99px;padding:6px 16px;min-height:42px}.tabs button:hover{border-color:var(--ink)}.tabs button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:700}
+.bar{display:grid;grid-template-columns:var(--lab,190px) 1fr;gap:14px;align-items:center;padding:6px 0;line-height:1.25}.bar .t{display:flex;align-items:center;gap:10px}.bar i{height:20px;border-radius:0 4px 4px 0;background:var(--mute);flex:none;min-width:2px}.bar.on i{background:var(--accent)}.bar.on{font-weight:700}.bar b{font-variant-numeric:tabular-nums;white-space:nowrap}.bar small{font-size:.92rem;color:var(--ink2);font-weight:400}
+.legend{display:flex;flex-wrap:wrap;gap:4px 20px;color:var(--ink2);margin-bottom:8px;font-size:.95rem}.legend i{display:inline-block;width:18px;height:4px;border-radius:2px;margin-right:7px;vertical-align:4px}.legend i.box{width:12px;height:12px;vertical-align:-1px}
+.chart svg{display:block;width:100%;overflow:visible;touch-action:pan-y}.chart text{fill:var(--ink2);font-size:13px;font-variant-numeric:tabular-nums}
+.note{color:var(--ink2);margin-top:14px}
+details{margin-top:14px}summary{cursor:pointer;font-weight:600;padding:6px 0;width:max-content;max-width:100%}.scroll{overflow:auto;max-height:340px}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:7px 12px;border-bottom:1px solid var(--grid)}th:first-child,td:first-child{text-align:left;padding-left:0}
+.notes ul{padding-left:20px;max-width:74ch;margin:10px 0 0}.notes li{margin:6px 0}
+footer{padding:44px 0;color:var(--ink2)}a{color:inherit}
+#tip{position:fixed;left:0;top:0;z-index:9;pointer-events:none;background:var(--ink);color:var(--page);padding:8px 12px;border-radius:6px;line-height:1.4;font-size:.95rem;max-width:260px;opacity:0}#tip.on{opacity:1}
+@media(max-width:800px){.two{grid-template-columns:1fr}}
+@media(max-width:520px){.wrap{padding:0 14px}.panel{padding:18px 14px}.bar{--lab:112px}.facts{gap:14px}.facts dd{font-size:1.5rem}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+header{padding-top:36px}header p{max-width:62ch;margin-top:12px;color:var(--ink2);font-size:1.1rem}
+.sign{background:#006b46;color:#fff;border-radius:22px;padding:8px;margin-top:26px}.sign>div{border:4px solid #fff;border-radius:15px;padding:24px 28px 20px;display:grid;grid-template-columns:1.1fr 1fr;gap:20px 36px;align-items:center}
+.pick{display:flex;align-items:center;gap:12px}.pick button{background:#fff;color:#00502f;border:0;border-radius:8px;width:46px;height:46px;font-size:1.3rem;font-weight:800;flex:none}.pick button:disabled{opacity:.4;cursor:default}.pick strong{font-size:1.35rem;line-height:1.2;min-width:9.5em;text-align:center}
+.sign .big{font:800 clamp(3.6rem,10vw,6rem)/1 var(--head);letter-spacing:-.03em;margin-top:14px;font-variant-numeric:tabular-nums}.sign dl{display:grid;gap:10px}.sign dl div{display:flex;justify-content:space-between;gap:16px;border-top:2px solid #ffffff59;padding-top:9px}.sign dd{font-weight:700;text-align:right}
+#days{cursor:pointer}
+@media(max-width:700px){.sign>div{grid-template-columns:1fr;padding:18px 14px}.pick{justify-content:space-between}.pick strong{min-width:0;font-size:1.15rem}}
 </style>
 </head>
 <body>
-<main>
-<h1>Bike Rental Demand Forecast</h1>
-<p>How many bikes will be needed? Capital Bikeshare daily data, 2011 to 2012.</p>
-<div class="grid" id="kpis"></div>
-<div class="card"><h2>Actual against forecast, last 120 days</h2>
-<label>Model <select id="model"></select></label>
-<p id="info">Move over the chart to inspect a day.</p>
-<svg id="chart" viewBox="0 0 900 320" role="img" aria-label="Actual and forecast rentals"></svg>
-<p><span style="color:#172033">■ Actual</span> &nbsp; <span style="color:#2563eb">■ Forecast</span></p></div>
-<div class="card"><h2>Model comparison (lower error is better)</h2><table id="models"></table></div>
+<main class="wrap">
+<header><h1>How many rentals should we plan for?</h1>
+<p>A forecast for a bike-sharing service in Washington, D.C. It was tested on the last 120 days of 2012, which the model had not seen.</p></header>
+<div class="sign"><div>
+<div><div class="pick"><button id="prev" aria-label="Previous day">‹</button><strong id="date" role="status"></strong><button id="next" aria-label="Next day">›</button></div><div class="big" id="big"></div><div>rentals forecast</div></div>
+<dl id="day"></dl></div></div>
+<div class="panel"><div class="legend"><span><i style="background:var(--accent)"></i>Forecast</span><span><i style="background:var(--ink2)"></i>Actual</span><span>Click a day to see it on the sign</span></div><div class="chart" id="days"></div>
+<details><summary>Show as a table</summary><div class="scroll" id="table"></div></details></div>
+
+<section><h2>How much spare should we keep?</h2>
+<p>Forecasts are never exact. Plan for a little more than the forecast and fewer riders find an empty dock, but more bikes stand unused.</p>
+<div class="panel"><label for="spare"><h3 id="says" style="max-width:34em"></h3></label><input type="range" id="spare" min="0" max="50" step="5" value="20">
+<dl class="facts" id="facts"></dl>
+<div class="legend" style="margin-top:22px"><span><i class="box" style="background:var(--short)"></i>Too few that day</span><span><i class="box" style="background:var(--mute)"></i>Unused that day</span></div><div class="chart" id="gap"></div></div></section>
+
+<section><h2>What changes demand?</h2>
+<p>Average rentals per day across all <span id="total"></span> days in 2011 and 2012.</p>
+<div class="panel"><div class="tabs" id="etabs" role="group" aria-label="Compare by"></div><div id="effects"></div></div></section>
+
+<section><h2>How good is the forecast?</h2>
+<div class="panel two"><div><h3>Average miss per day</h3><p class="note" style="margin:4px 0 12px">Shorter is better.</p><div id="models"></div></div><div><h3>Its three worst days</h3><div id="worst" style="margin-top:12px"></div><p class="note">Hurricane Sandy hit the area on 29 October 2012. The model also expects too many riders around Christmas, because it only knows whether a day is a working day.</p></div></div></section>
+
+<section class="notes"><h2>Before you rely on this</h2><ul>
+<li>The numbers are rentals per day, not bikes. One bike can be rented many times a day.</li>
+<li>Actual rentals are only the ones that happened. If docks were empty, true demand was higher.</li>
+<li>The forecast uses rentals up to two days earlier and the weather on the day. A real forecast would use predicted weather, so it would miss by a little more.</li>
+<li>The best spare amount was judged on the same 120 days, so expect slightly different results in future.</li>
+</ul></section>
 </main>
+<footer><div class="wrap">Built by Muhammad Luqman. <a href="https://github.com/Mloqiii/bike-demand-forecasting">Code and method</a>. Data: Capital Bikeshare.</div></footer>
+<div id="tip" aria-hidden="true"></div>
 <script>
 const D=__DATA__;
-const $=id=>document.getElementById(id);
-const kpi=(l,v)=>`<div class="card">${l}<b>${v}</b></div>`;
-const base=D.models[0],best=D.models.reduce((a,b)=>b.mae<a.mae?b:a);
-$('kpis').innerHTML=kpi('Days of data',D.days)+kpi('Average rentals per day',D.average.toLocaleString())+kpi('Best mean absolute error',best.mae.toLocaleString())+kpi('Improvement on baseline',Math.round((1-best.mae/base.mae)*100)+'%');
-$('model').innerHTML=D.models.map(m=>`<option ${m===best?'selected':''}>${m.name}</option>`).join('');
-const max=Math.max(...D.actual,...Object.values(D.predictions).flat()),n=D.actual.length;
-const x=i=>50+i*840/(n-1),y=v=>290-v/max*270;
-const line=(a,c)=>`<polyline fill="none" stroke="${c}" stroke-width="2" points="${a.map((v,i)=>x(i)+','+y(v)).join(' ')}"/>`;
-const draw=()=>{const p=D.predictions[$('model').value];
-$('chart').innerHTML=[0,.25,.5,.75,1].map(f=>`<line x1="50" x2="890" y1="${y(max*f)}" y2="${y(max*f)}" stroke="#e5e7eb"/><text x="0" y="${y(max*f)+4}" font-size="11">${Math.round(max*f)}</text>`).join('')+line(D.actual,'#172033')+line(p,'#2563eb')+`<text x="50" y="312" font-size="11">${D.dates[0]}</text><text x="820" y="312" font-size="11">${D.dates[n-1]}</text><line id="cur" y1="20" y2="290" stroke="#94a3b8"/>`};
-$('chart').onpointermove=e=>{const r=$('chart').getBoundingClientRect();
-const i=Math.max(0,Math.min(n-1,Math.round(((e.clientX-r.left)/r.width*900-50)/840*(n-1))));
-$('cur').setAttribute('x1',x(i));$('cur').setAttribute('x2',x(i));
-$('info').textContent=`${D.dates[i]}: actual ${D.actual[i]}, forecast ${D.predictions[$('model').value][i]}`};
-$('model').onchange=draw;draw();
-$('models').innerHTML='<tr><th>Model</th><th>Mean absolute error (rentals)</th></tr>'+D.models.map(m=>`<tr><td>${m.name}${m===best?' ★':''}</td><td>${m.mae}</td></tr>`).join('');
+const $=i=>document.getElementById(i),n0=v=>Math.round(v).toLocaleString('en');
+const tip=$('tip');
+function show(e,html){tip.innerHTML=html;tip.classList.add('on');tip.style.left=Math.max(8,Math.min(innerWidth-tip.offsetWidth-8,e.clientX+14))+'px';tip.style.top=(e.clientY-tip.offsetHeight-12<8?e.clientY+18:e.clientY-tip.offsetHeight-12)+'px'}
+const hide=()=>tip.classList.remove('on');addEventListener('scroll',hide,{passive:true});
+function step(range,k){const r=range/k,p=10**Math.floor(Math.log10(r));return[1,2,2.5,5,10].find(m=>m*p>=r)*p}
+const short=v=>Math.abs(v)>=1000?v/1000+'K':v;
+const bars=(rows,room)=>{const max=Math.max(...rows.map(r=>r.v));return rows.map(r=>`<div class="bar${r.on?' on':''}"><span>${r.l}</span><span class="t"><i style="width:calc((100% - ${room}px)*${Math.max(0,r.v)/max})"></i><span><b>${r.t}</b>${r.s?` <small>${r.s}</small>`:''}</span></span></div>`).join('')};
+function tabs(el,names,pick){el.innerHTML=names.map(n=>`<button>${n}</button>`).join('');const b=[...el.children],go=i=>{b.forEach((x,j)=>x.setAttribute('aria-pressed',i===j));pick(names[i])};b.forEach((x,i)=>x.onclick=()=>go(i));go(0)}
+const best=D.models.reduce((a,b)=>b.mae<a.mae?b:a),F=D.predictions[best.name],A=D.actual,N=A.length;
+const day=(i,o={weekday:'long',day:'numeric',month:'long'})=>new Date(D.dates[i]+'T00:00Z').toLocaleDateString('en-GB',{timeZone:'UTC',...o}),sd={day:'numeric',month:'short'};
+const miss=i=>A[i]>F[i]?`${n0(A[i]-F[i])} more than forecast`:A[i]<F[i]?`${n0(F[i]-A[i])} fewer than forecast`:'exactly as forecast';
+let at=N-31,geo;
+const months=(X,H)=>D.dates.map((d,i)=>i===0||d.endsWith('-01')?i:-1).filter(i=>i>=0).filter((i,j,a)=>j===a.length-1||a[j+1]-i>12).map(i=>`<text x="${X(i)}" y="${H-6}">${day(i,{month:'short'})}</text>`).join('');
+function pick(i){at=Math.max(0,Math.min(N-1,i));$('date').textContent=day(at);$('big').textContent=n0(F[at]);$('prev').disabled=at===0;$('next').disabled=at===N-1;
+  $('day').innerHTML=[['Actual rentals',n0(A[at])],['The day had',miss(at)],['Weather',D.weather[at]],['Temperature',D.temp[at]+' °C']].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
+  if(geo){const{X,Y}=geo;$('cur').setAttribute('x1',X(at));$('cur').setAttribute('x2',X(at));$('cf').setAttribute('cx',X(at));$('cf').setAttribute('cy',Y(F[at]));$('ca').setAttribute('cx',X(at));$('ca').setAttribute('cy',Y(A[at]))}}
+$('prev').onclick=()=>pick(at-1);$('next').onclick=()=>pick(at+1);
+const frame=(W,H,lo,hi)=>{const L=44,R=8,T=12,B=28,X=i=>L+(W-L-R)*i/(N-1),Y=v=>T+(H-T-B)*(hi-v)/(hi-lo),s=step(hi-lo,5);let g='';for(let v=Math.ceil(lo/s)*s;v<=hi+1;v+=s)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--${v?'grid':'axis'})"/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end">${short(Math.abs(v))}</text>`;return{L,R,T,B,X,Y,g}};
+const near=(e,svg,f)=>Math.max(0,Math.min(N-1,Math.round((e.clientX-svg.getBoundingClientRect().left-f.L)/(svg.clientWidth-f.L-f.R)*(N-1))));
+function chart(){const W=$('days').clientWidth,H=300,f=geo=frame(W,H,0,Math.ceil(Math.max(...A,...F)/2000)*2000),ln=(v,c,w)=>`<path fill="none" stroke="var(--${c})" stroke-width="${w}" stroke-linejoin="round" d="M${v.map((y,i)=>f.X(i).toFixed(1)+' '+f.Y(y).toFixed(1)).join('L')}"/>`;
+  $('days').innerHTML=`<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Forecast and actual rentals for ${N} days. The forecast misses by ${n0(best.mae)} a day on average.">${f.g}${months(f.X,H)}${ln(A,'ink2',1.5)}${ln(F,'accent',2.5)}<line id="cur" y1="${f.T}" y2="${H-f.B}" stroke="var(--ink)" stroke-dasharray="3 3"/><circle id="ca" r="5" fill="var(--ink2)" stroke="var(--surface)" stroke-width="2"/><circle id="cf" r="6" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/></svg>`;
+  const s=$('days').firstChild;s.onpointermove=e=>{const i=near(e,s,f);show(e,`<b>${day(i)}</b><br>Forecast ${n0(F[i])}<br>Actual ${n0(A[i])}`)};s.onpointerleave=hide;s.onclick=e=>pick(near(e,s,f));pick(at)}
+function spare(){const m=+$('spare').value,gap=F.map((v,i)=>v*(1+m/100)-A[i]),ok=gap.filter(g=>g>=0).length,less=gap.reduce((s,g)=>s+Math.max(0,-g),0),idle=gap.reduce((s,g)=>s+Math.max(0,g),0);
+  $('says').textContent=m?`Plan for the forecast plus ${m}% and you have enough on ${ok} of ${N} days`:`Plan for exactly the forecast and you have enough on only ${ok} of ${N} days`;$('spare').setAttribute('aria-valuetext',$('says').textContent);
+  $('facts').innerHTML=[['Days with enough',Math.round(ok/N*100)+'%'],['Rentals missed per day',n0(less/N)],['Unused rentals per day',n0(idle/N)]].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
+  const W=$('gap').clientWidth,H=240,hi=2500,lo=-6500,f=frame(W,H,lo,hi),w=Math.max(1.5,(W-f.L-f.R)/N-1.5),z=f.Y(0);
+  $('gap').innerHTML=`<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${$('says').textContent}">${f.g}${gap.map((g,i)=>{const y=f.Y(Math.max(lo,Math.min(hi,-g)));return`<rect x="${(f.X(i)-w/2).toFixed(1)}" width="${w.toFixed(1)}" y="${Math.min(y,z).toFixed(1)}" height="${Math.abs(y-z).toFixed(1)}" fill="var(--${g<0?'short':'mute'})"/>`}).join('')}${months(f.X,H)}</svg>`;
+  const s=$('gap').firstChild;s.onpointermove=e=>{const i=near(e,s,f);show(e,`<b>${day(i)}</b><br>${gap[i]<0?n0(-gap[i])+' too few':n0(gap[i])+' unused'}`)};s.onpointerleave=hide}
+$('spare').oninput=spare;
+$('total').textContent=n0(D.days);
+tabs($('etabs'),Object.keys(D.effects),k=>{const r=D.effects[k],top=Math.max(...r.map(x=>x.mean));$('effects').innerHTML=bars(r.map(x=>({l:x.label,v:x.mean,t:n0(x.mean),s:`${x.n} days`,on:x.mean===top})),130)});
+$('models').innerHTML=bars(D.models.map(m=>({l:m.name.replace(' (baseline)',''),v:m.mae,t:n0(m.mae),on:m===best})),60)+`<p class="note">The best model misses by ${Math.round((1-best.mae/D.models[0].mae)*100)}% less than simply repeating the same day last week.</p>`;
+$('worst').innerHTML='<table><thead><tr><th scope="col">Day</th><th scope="col">Forecast</th><th scope="col">Actual</th></tr></thead><tbody>'+A.map((_,i)=>i).sort((a,b)=>Math.abs(A[b]-F[b])-Math.abs(A[a]-F[a])).slice(0,3).map(i=>`<tr><td>${day(i,sd)}</td><td>${n0(F[i])}</td><td>${n0(A[i])}</td></tr>`).join('')+'</tbody></table>';
+$('table').innerHTML='<table><thead><tr><th scope="col">Day</th><th scope="col">Forecast</th><th scope="col">Actual</th></tr></thead><tbody>'+A.map((a,i)=>`<tr><td>${day(i,sd)}</td><td>${n0(F[i])}</td><td>${n0(a)}</td></tr>`).join('')+'</tbody></table>';
+let w=0;const draw=()=>{if(w!==innerWidth){w=innerWidth;chart();spare()}};draw();addEventListener('resize',draw);
 </script>
 </body>
 </html>

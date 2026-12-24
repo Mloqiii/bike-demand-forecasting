@@ -2,7 +2,12 @@
 
 **[Open the live dashboard](https://mloqiii.github.io/bike-demand-forecasting/)**
 
-How many bikes will be rented on a given day? Useful for planning fleet and staff.
+How many bikes will be rented on a given day, and how much spare capacity should be kept?
+
+## Findings
+- Planning for exactly the forecast is enough on only **43 of 120** days. Adding **20%** spare covers **107**.
+- Days above 15 °C average about 5,600 rentals, against about 2,000 at 5 °C or less
+- The forecast misses most when something unusual happens, such as Hurricane Sandy and the Christmas holidays
 
 ## Results (last 120 days, unseen by the models)
 
