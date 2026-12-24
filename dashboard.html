@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bike Demand Forecast</title>
+<style>
+body{margin:0;font:15px/1.5 system-ui,sans-serif;background:#f4f6fb;color:#172033}
+main{max-width:980px;margin:auto;padding:24px}
+h1{margin:0}h2{font-size:17px;margin:0 0 12px}p{color:#5b6478}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:16px 0}
+.card{background:#fff;border-radius:12px;padding:18px;box-shadow:0 1px 4px #0001;margin-bottom:14px}
+.card b{font-size:26px;display:block}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:6px;border-bottom:1px solid #eee}
+select{font:inherit}svg{width:100%;height:auto;touch-action:none}
+</style>
+</head>
+<body>
+<main>
+<h1>Bike Rental Demand Forecast</h1>
+<p>How many bikes will be needed? Capital Bikeshare daily data, 2011 to 2012.</p>
+<div class="grid" id="kpis"></div>
+<div class="card"><h2>Actual against forecast, last 120 days</h2>
+<label>Model <select id="model"></select></label>
+<p id="info">Move over the chart to inspect a day.</p>
+<svg id="chart" viewBox="0 0 900 320" role="img" aria-label="Actual and forecast rentals"></svg>
+<p><span style="color:#172033">■ Actual</span> &nbsp; <span style="color:#2563eb">■ Forecast</span></p></div>
+<div class="card"><h2>Model comparison (lower error is better)</h2><table id="models"></table></div>
+</main>
+<script>
+const D=__DATA__;
+const $=id=>document.getElementById(id);
+const kpi=(l,v)=>`<div class="card">${l}<b>${v}</b></div>`;
+const base=D.models[0],best=D.models.reduce((a,b)=>b.mae<a.mae?b:a);
+$('kpis').innerHTML=kpi('Days of data',D.days)+kpi('Average rentals per day',D.average.toLocaleString())+kpi('Best mean absolute error',best.mae.toLocaleString())+kpi('Improvement on baseline',Math.round((1-best.mae/base.mae)*100)+'%');
+$('model').innerHTML=D.models.map(m=>`<option ${m===best?'selected':''}>${m.name}</option>`).join('');
+const max=Math.max(...D.actual,...Object.values(D.predictions).flat()),n=D.actual.length;
+const x=i=>50+i*840/(n-1),y=v=>290-v/max*270;
+const line=(a,c)=>`<polyline fill="none" stroke="${c}" stroke-width="2" points="${a.map((v,i)=>x(i)+','+y(v)).join(' ')}"/>`;
+const draw=()=>{const p=D.predictions[$('model').value];
+$('chart').innerHTML=[0,.25,.5,.75,1].map(f=>`<line x1="50" x2="890" y1="${y(max*f)}" y2="${y(max*f)}" stroke="#e5e7eb"/><text x="0" y="${y(max*f)+4}" font-size="11">${Math.round(max*f)}</text>`).join('')+line(D.actual,'#172033')+line(p,'#2563eb')+`<text x="50" y="312" font-size="11">${D.dates[0]}</text><text x="820" y="312" font-size="11">${D.dates[n-1]}</text><line id="cur" y1="20" y2="290" stroke="#94a3b8"/>`};
+$('chart').onpointermove=e=>{const r=$('chart').getBoundingClientRect();
+const i=Math.max(0,Math.min(n-1,Math.round(((e.clientX-r.left)/r.width*900-50)/840*(n-1))));
+$('cur').setAttribute('x1',x(i));$('cur').setAttribute('x2',x(i));
+$('info').textContent=`${D.dates[i]}: actual ${D.actual[i]}, forecast ${D.predictions[$('model').value][i]}`};
+$('model').onchange=draw;draw();
+$('models').innerHTML='<tr><th>Model</th><th>Mean absolute error (rentals)</th></tr>'+D.models.map(m=>`<tr><td>${m.name}${m===best?' ★':''}</td><td>${m.mae}</td></tr>`).join('');
+</script>
+</body>
+</html>
